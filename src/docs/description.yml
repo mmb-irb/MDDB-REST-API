@@ -44,8 +44,8 @@ paths:
           schema:
             type: string
         - $ref: '#/definitions/arguments/projectsFilter'
-        - $ref: '#/definitions/arguments/projectsReturn'
         - $ref: '#/definitions/arguments/projectsGet'
+        - $ref: '#/definitions/arguments/projectsReturn'
         - name: raw
           in: query
           description: >
@@ -114,8 +114,8 @@ paths:
           schema:
             type: string
         - $ref: '#/definitions/arguments/projectsFilter'
-        - $ref: '#/definitions/arguments/projectsReturn'
         - $ref: '#/definitions/arguments/projectsGet'
+        - $ref: '#/definitions/arguments/projectsReturn'
         - name: raw
           in: query
           description: >
@@ -4708,7 +4708,9 @@ definitions:
       description: >
         Fields to be returned for every project, separated by commas (e.g. 'name,author').
         Several return arguments may be passed as well.
-        It is useful to reduce the amount of data in the response and thus the internet traffic.
+        This is a slightly more efficient version of the 'get' argument, but it is not as user friendly.
+        Fields are filtered in the database query, so they are the ones stored in the database and projects are not formatted.
+        Use 'get' unless you really need the extra efficiency. Both arguments are incompatible.
         Fields may be passed by their full path (e.g. 'metadata.AUTHORS') or by their alias (e.g. 'author').
         Fields from references (e.g. 'uniprotOrganism') are not supported.
         Note that when fields to be returned are passed the response becomes raw (i.e. data as it is stored in the database, not formatted).
