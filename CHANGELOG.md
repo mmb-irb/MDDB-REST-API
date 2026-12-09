@@ -1,5 +1,24 @@
 # Changelog
 
+## v0.0.24 — 2026-12-09
+
+Changes since v0.0.23 (2026-11-18).
+
+### Breaking changes
+
+- **Requests from hosts which are not in `config.yml` are refused** with a 421 (Misdirected Request) error which tells the received host, in every API version and in the MCP server. Before, they got a default configuration which showed unpublished projects, and the host is sent by the client, so anyone could get it. Before deploying this version, check that every host the API is requested with is configured, including `localhost` if it is used (`example-config.yml` no longer has a `localhost` entry), or force one with `HOST` in the `.env` file (e.g. behind a proxy which changes the host).
+
+### New features
+
+- **`get` argument in `/projects`** (GET and POST): keeps only the given fields of every project after formatting, so the response stays formatted, unlike with `return`, which makes it raw. Fields are paths of the formatted project (e.g. `metadata.AUTHORS`) or aliases (e.g. `author`). Fields from references are not supported, and it cannot be used together with `return`.
+
+### Fixes
+
+- The inputs file (`/projects/{project}/inputs`) lost the forced class selections: it read `FORCED_CLASS_SELECTIONS` from the project metadata, while the workflow uploads `FORCED_CLASS_SELECTION`.
+- A project link with the ping flag which could not be reached crashed the API. Now only http(s) links are pinged, with a 10 s timeout, and failures are only logged.
+- A `localhost` entry in `config.yml` matches only `localhost`, with or without a port, and no longer any host starting with `localhost` (e.g. `localhost.example.com`).
+- The error for an invalid `page` tells that pagination is 1-based.
+
 ## v0.0.23 — 2026-11-18
 
 Changes since v0.0.22 (2026-11-17).
