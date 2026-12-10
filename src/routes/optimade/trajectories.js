@@ -232,10 +232,12 @@ router.get('/', async (request, response) => {
 });
 
 // GET /optimade/v1/trajectories/:id/cartesian_site_positions
-// Streams frame coordinates as NDJSON (one JSON array per frame: [[x,y,z],...]).
+// Streams frame coordinates in the OPTIMADE JSON Lines partial data format:
+// a header line, one line per frame ([[x,y,z],...]) and a final next or end marker.
 // Defaults to 1 frame. Use ?z=start-end (1-based, inclusive) to select more.
 // Aliases: ?frames=start-end (z), ?y=start-end / ?atoms=start-end (atom sub-selection).
-// Response includes Link: <url>; rel="next" header when more frames are available.
+// A single frame range uses the dense layout; several ranges use the sparse layout ([index, frame]).
+// When more frames follow, the final line is a PARTIAL-DATA-NEXT marker with the URL of the next block.
 router.get('/:id/cartesian_site_positions', async (request, response) => {
   const rawId = request.params.id;
 
@@ -296,20 +298,24 @@ router.get('/:id/cartesian_site_positions', async (request, response) => {
       });
     }
 
-    // Add Link: next header when more frames follow
+    // Point to the next block of frames when more frames follow
     const totalFrames   = trajectoryDescriptor.metadata.z.length;
-    const lastFrameIdx  = range.z[range.z.length - 1].end; // 0-based
+    const frameRanges   = range.z;
+    const lastFrameIdx  = frameRanges[frameRanges.length - 1].end; // 0-based
+    let nextUrl = null;
     if (lastFrameIdx + 1 < totalFrames) {
       const nextStart = lastFrameIdx + 2;
       const nextEnd   = Math.min(lastFrameIdx + 1 + nFrames, totalFrames);
-      const nextUrl   = new URL(request.originalUrl, `${request.protocol}://${request.get('host')}`);
-      nextUrl.searchParams.set('z', `${nextStart}-${nextEnd}`);
-      response.set('Link', `<${nextUrl.toString()}>; rel="next"`);
+      const url = new URL(request.originalUrl, `${request.protocol}://${request.get('host')}`);
+      // Drop the 'frames' alias so it does not conflict with the new 'z' range
+      url.searchParams.delete('frames');
+      url.searchParams.set('z', `${nextStart}-${nextEnd}`);
+      nextUrl = url.toString();
     }
 
     const atomCount     = range.y.nvalues;
     const rangedStream  = getRangedStream(database.bucket, trajectoryDescriptor._id, range);
-    const jsonlinesStream = new BinToJsonlinesStream(atomCount);
+    const jsonlinesStream = new BinToJsonlinesStream(atomCount, { header, frameIndices, nextUrl });
 
     response.set('Content-Type', 'application/x-ndjson');
     rangedStream.pipe(jsonlinesStream).pipe(response);
@@ -340,6 +346,19 @@ router.get('/:id', async (request, response) => {
   try {
     const database = await getDatabase(request);
     const finder   = { ...database.getBaseFilter(), accession };
+
+    // Partial data header: dense layout for a single frame range, sparse layout otherwise
+    const isDense = frameRanges.length === 1;
+    const header = {
+      'optimade-partial-data': { format: '1.2' },
+      layout: isDense ? 'dense' : 'sparse',
+      property_name: 'cartesian_site_positions',
+      entry: { id: rawId, type: 'trajectories' },
+      has_references: false,
+    };
+    if (isDense) header.returned_ranges = [{ start: frameRanges[0].start, stop: frameRanges[0].end, step: 1 }];
+    const frameIndices = isDense ? null : frameRanges.flatMap(({ start, end }) =>
+      Array.from({ length: end - start + 1 }, (_, i) => start + i));
 
     const project = await database.projects.findOne(finder, { projection: LIST_PROJECTION });
     if (!project) {
