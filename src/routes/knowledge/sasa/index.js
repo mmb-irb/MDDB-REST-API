@@ -5,7 +5,8 @@ const handler = require('../../../utils/generic-handler');
 const getDatabase = require('../../../database');
 // Standard HTTP response status codes
 const { NOT_FOUND, INTERNAL_SERVER_ERROR } = require('../../../utils/status-codes');
-const { PROTEIN_RESIDUE_NAME_LETTERS, KNOWLEDGE_REFERENCE_KEYWORD } = require('../../../utils/constants');
+const { KNOWLEDGE_REFERENCE_KEYWORD } = require('../../../utils/constants');
+const { PROTEIN_RESIDUE_NAME_LETTERS } = require('mddb-database/utils/residues');
 const { buildKnowledgeResponse, formatKnowledgeDate } = require('../shared');
 const {
     caluclateMeanAndStandardDeviation,
