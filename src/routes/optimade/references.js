@@ -16,16 +16,24 @@ const router = Router();
 // OPTIMADE field → MongoDB field inside the 'pdbs' collection
 // last_modified maps to null (skip) because PDB 'date' is stored as a string in MongoDB;
 // OPTIMADE only tests >= on timestamps (inclusive, no exclusive ops), so skipping always passes.
+// Every property this endpoint returns MUST be here (checked by a test)
 const FIELD_MAP = {
   id:            'id',
+  type:          { constant: 'references' },
   immutable_id:  'id',
-  last_modified: null,   // PDB date is a string; skip filter (no Date comparison possible)
+  last_modified: null,   // PDB date is a string: filtering not implemented (no Date comparison possible)
   title:         'title',
   authors:       'authors', // stored as ["LastName, FirstName"] strings
-  year:          null,   // derived from date string; skip filter
-  url:           null,   // derived from id; skip filter
-  doi:           null,
-  journal:       null,
+  year:          null,   // derived from the date string: filtering not implemented
+  url:           null,   // derived from the id: filtering not implemented
+  doi:           { constant: null }, // not available in our PDB records
+  journal:       { constant: null }, // not stored in PDB records
+  // MDDB provider-specific fields
+  _mddb_pdb_id:         'id',
+  _mddb_class:          'class',
+  _mddb_method:         'method',
+  _mddb_organisms:      'organisms',
+  _mddb_chain_uniprots: null, // stored as a dictionary by chain: filtering not implemented
 };
 
 // Parse "Nair, S.K." → { name: "Nair, S.K.", lastname: "Nair", firstname: "S.K." }
@@ -60,7 +68,9 @@ function formatReference(pdb) {
       _mddb_class:          pdb.class    || null,
       _mddb_method:         pdb.method   || null,
       _mddb_organisms:      pdb.organisms|| null,
-      _mddb_chain_uniprots: pdb.chain_uniprots || null,
+      _mddb_chain_uniprots: pdb.chain_uniprots
+        ? Object.entries(pdb.chain_uniprots).map(([chain, uniprot]) => ({ chain, uniprot }))
+        : null,
     },
   };
 }
@@ -82,9 +92,10 @@ router.get('/', async (request, response) => {
     // Build the MongoDB query for the pdbs collection
     let pdbFilter = { id: { $in: Array.from(coveredSet) } };
 
+    const warnings = [];
     const filterStr = request.query.filter;
     if (filterStr) {
-      const extra = parseFilter(filterStr, FIELD_MAP);
+      const extra = parseFilter(filterStr, FIELD_MAP, warnings);
       if (Object.keys(extra).length) {
         pdbFilter = { $and: [pdbFilter, extra] };
       }
@@ -112,7 +123,7 @@ router.get('/', async (request, response) => {
 
     response.json(buildResponse({
       data,
-      meta: buildMeta({ query: queryRep, dataReturned, dataAvailable: null, moreDataAvailable }),
+      meta: buildMeta({ query: queryRep, dataReturned, dataAvailable: null, moreDataAvailable, warnings }),
       links: buildLinks({ baseUrl, next: nextUrl }),
     }));
   } catch (err) {
@@ -158,3 +169,6 @@ router.get('/:id', async (request, response) => {
 });
 
 module.exports = router;
+
+module.exports.FIELD_MAP = FIELD_MAP;
+module.exports.formatReference = formatReference;

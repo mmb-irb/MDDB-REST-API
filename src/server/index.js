@@ -198,7 +198,7 @@ app.use('/rest/:version', (request, response, next) => {
 // LORE: Now implemented natively in this Node.js server.
 // Endpoints: /optimade  /optimade/v1/info  /optimade/v1/links
 //            /optimade/v1/structures[/:id]  /optimade/v1/references[/:id]
-//            /optimade/v1/trajectories[/:id]
+//            /optimade/v1/trajectories[/:id]  /optimade/defs[/...]
 app.use('/optimade', require('../routes/optimade'));
 
 module.exports = {

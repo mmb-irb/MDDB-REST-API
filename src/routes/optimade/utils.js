@@ -1,6 +1,6 @@
 const { version } = require('../../../package.json');
 
-const OPTIMADE_VERSION = '1.2.0';
+const OPTIMADE_VERSION = '1.3.0';
 const DEFAULT_PAGE_LIMIT = 10;
 const MAX_PAGE_LIMIT = 100;
 
@@ -26,7 +26,7 @@ function buildMeta({ query, dataReturned, dataAvailable, moreDataAvailable, warn
     data_returned: dataReturned,
     data_available: dataAvailable,
     more_data_available: moreDataAvailable,
-    schema: 'https://schemas.optimade.org/openapi/v1.2/optimade.json',
+    schema: 'https://schemas.optimade.org/openapi/v1.3/optimade.json',
     provider: PROVIDER,
     implementation: IMPLEMENTATION,
   };

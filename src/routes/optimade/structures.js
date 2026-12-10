@@ -44,15 +44,31 @@ function deriveElementFields(topology) {
 const router = Router();
 
 // OPTIMADE field name → MongoDB field path (or constant descriptor)
-// null = skip filter (legacy virtual)
-// { constant: v } = always evaluates to v; filter comparison is done statically
+// Every property this endpoint returns MUST be here (checked by a test)
+// null = known property whose filtering is not implemented (501)
+// { constant: v } = always evaluates to v; filter comparison is done statically (null = unknown)
 const FIELD_MAP = {
   id:                        'accession',
+  type:                      { constant: 'structures' },
   last_modified:             'updateDate',
   immutable_id:              '_id',
   nsites:                    'metadata.atomCount',
   nperiodic_dimensions:      { constant: 0 }, // always 0 for MD systems
+  dimension_types:           { constant: [0, 0, 0] },
   structure_features:        { constant: [] }, // always empty for MD systems
+  lattice_vectors:           { constant: null },
+  cartesian_site_positions:  { constant: null },
+  assemblies:                { constant: null },
+  // Derived from the topology for single entries only: filtering not implemented
+  elements:                     null,
+  nelements:                    null,
+  elements_ratios:              null,
+  chemical_formula_descriptive: null,
+  chemical_formula_reduced:     null,
+  chemical_formula_hill:        null,
+  chemical_formula_anonymous:   null,
+  species:                      null,
+  species_at_sites:             null,
   // MDDB provider-specific fields
   _mddb_name:                'metadata.NAME',
   _mddb_description:         'metadata.DESCRIPTION',
@@ -65,6 +81,13 @@ const FIELD_MAP = {
   _mddb_ensemble:            'metadata.ENSEMBLE',
   _mddb_simulation_length_ns:'metadata.LENGTH',
   _mddb_frame_count:         'metadata.frameCount',
+  _mddb_authors:             'metadata.AUTHORS',
+  _mddb_license:             'metadata.LICENSE',
+  _mddb_license_url:         'metadata.LINKCENSE',
+  _mddb_citation:            'metadata.CITATION',
+  _mddb_md_program_version:  'metadata.VERSION',
+  _mddb_water_model:         'metadata.WAT',
+  _mddb_box_type:            'metadata.BOXTYPE',
 };
 
 // Map a raw MongoDB project document into an OPTIMADE structure object
@@ -115,7 +138,7 @@ function formatStructure(project) {
       _mddb_citation:                meta.CITATION             || null,
       _mddb_simulation_length_ns:    meta.LENGTH               != null ? meta.LENGTH : null,
       _mddb_frame_count:             meta.frameCount           || null,
-      _mddb_md_program_version:      meta.VERSION              || null,
+      _mddb_md_program_version:      meta.VERSION              != null ? String(meta.VERSION) : null,
       _mddb_water_model:             meta.WAT                  || null,
       _mddb_box_type:                meta.BOXTYPE              || null,
     },
@@ -138,7 +161,7 @@ router.get('/', async (request, response) => {
     const filterStr = request.query.filter;
     const warnings = [];
     if (filterStr) {
-      const filterQuery = parseFilter(filterStr, FIELD_MAP);
+      const filterQuery = parseFilter(filterStr, FIELD_MAP, warnings);
       // Merge the parsed filter into our existing finder
       if (Object.keys(filterQuery).length) {
         if (!finder.$and) finder.$and = [];
@@ -278,3 +301,6 @@ router.get('/:id', async (request, response) => {
 });
 
 module.exports = router;
+
+module.exports.FIELD_MAP = FIELD_MAP;
+module.exports.formatStructure = formatStructure;

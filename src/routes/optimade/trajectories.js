@@ -26,22 +26,59 @@ const MAX_PAGE_LIMIT = 10;
 const MAX_FRAMES_PER_REQUEST = 10;
 
 // OPTIMADE field → MongoDB field path
+// Filters run on one document per MD run (see MD_STAGES), so per-MD values are filtered per MD
+// Every property this endpoint returns MUST be here (checked by a test)
+// null = known property whose filtering is not implemented (501)
 const FIELD_MAP = {
-  id:                           'accession',
+  id:                           'trajectoryId',
+  type:                         { constant: 'trajectories' },
+  reference_frames:             { constant: null },
+  lattice_vectors:              { constant: null },
+  cartesian_site_positions:     { constant: null },
+  // Lists in compact form or derived from the topology: filtering not implemented
+  immutable_id:                 null,
+  elements:                     null,
+  nelements:                    null,
+  elements_ratios:              null,
+  species:                      null,
+  species_at_sites:             null,
+  nsites:                       null,
+  dimension_types:              null,
+  nperiodic_dimensions:         null,
   last_modified:                'updateDate',
-  nframes:                      'metadata.frameCount',
+  nframes:                      'mdFrames',
   _mddb_reference_structure_id: 'accession',
+  _mddb_md_number:              'mdNumber',
+  _mddb_md_name:                'md.name',
+  _mddb_atom_count:             'mdAtoms',
+  _mddb_total_time_ns:          'mdTime',
+  _mddb_timestep_fs:            'metadata.TIMESTEP',
+  _mddb_frame_step_ns:          'metadata.FRAMESTEP',
   _mddb_temperature_k:          'metadata.TEMP',
   _mddb_program:                'metadata.PROGRAM',
   _mddb_method:                 'metadata.METHOD',
   _mddb_force_field:            'metadata.FF',
   _mddb_ensemble:               'metadata.ENSEMBLE',
+  _mddb_water_model:            'metadata.WAT',
+  _mddb_box_type:               'metadata.BOXTYPE',
   _mddb_name:                   'metadata.NAME',
   _mddb_collections:            'metadata.COLLECTIONS',
   _mddb_pdb_ids:                'metadata.PDBIDS',
-  _mddb_simulation_length_ns:   'metadata.LENGTH',
-  _mddb_atom_count:             'metadata.atomCount',
 };
+
+// Aggregation stages turning each project into one document per MD run, with the per-MD values
+// that formatTrajectory returns. The project's 'mds' list is kept for formatTrajectory.
+const MD_STAGES = [
+  { $addFields: { md: '$mds' } },
+  { $unwind: { path: '$md', includeArrayIndex: 'mdIndex' } },
+  { $addFields: {
+    mdNumber:     { $add: ['$mdIndex', 1] },
+    trajectoryId: { $concat: ['$accession', '.', { $toString: { $add: ['$mdIndex', 1] } }] },
+    mdFrames:     { $ifNull: ['$md.frames', '$metadata.frameCount'] },
+    mdAtoms:      { $ifNull: ['$md.atoms', '$metadata.atomCount'] },
+    mdTime:       { $ifNull: ['$md.time', '$metadata.LENGTH'] },
+  } },
+];
 
 // Derive element/species fields from a topology document (same logic as structures endpoint)
 function deriveElementFields(topology) {
@@ -114,7 +151,7 @@ function formatTrajectory(project, mdIndex, baseUrl, topology) {
       _mddb_md_name:        md.name                || null,
       _mddb_md_number:      mdNum,
       _mddb_total_time_ns:  md.time                ?? meta.LENGTH       ?? null,
-      _mddb_timestep_ps:    meta.TIMESTEP          != null ? meta.TIMESTEP : null,
+      _mddb_timestep_fs:    meta.TIMESTEP          != null ? meta.TIMESTEP : null,
       _mddb_frame_step_ns:  meta.FRAMESTEP         != null ? meta.FRAMESTEP : null,
       _mddb_temperature_k:  meta.TEMP              != null ? meta.TEMP     : null,
       _mddb_program:        meta.PROGRAM           || null,
@@ -154,6 +191,22 @@ const LIST_PROJECTION = {
   'metadata.WAT': 1, 'metadata.BOXTYPE': 1,
 };
 
+// Aggregation pipeline for one page of trajectories, and the count of all matching ones
+// baseFilter scopes the projects; mdFilter is the parsed OPTIMADE filter, run per MD run
+function trajectoryPagePipeline({ baseFilter, mdFilter, offset, limit }) {
+  return [
+    { $match: baseFilter },
+    { $project: LIST_PROJECTION },
+    ...MD_STAGES,
+    { $match: mdFilter },
+    { $sort: { accession: 1, mdIndex: 1 } },
+    { $facet: {
+      count: [{ $count: 'total' }],
+      page:  [{ $skip: offset }, { $limit: limit }],
+    } },
+  ];
+}
+
 const TOPOLOGY_PROJECTION = { atom_elements: 1, atom_species: 1, atom_species_indices: 1, project: 1, _id: 0 };
 
 // GET /optimade/v1/trajectories
@@ -166,36 +219,17 @@ router.get('/', async (request, response) => {
     const { limit: rawLimit, offset } = getPagination(request);
     const limit = Math.min(rawLimit, MAX_PAGE_LIMIT);
 
-    const finder = database.getBaseFilter();
+    // The OPTIMADE filter runs on one document per MD run, after the project scoping filter
+    const warnings = [];
     const filterStr = request.query.filter;
-    if (filterStr) {
-      const extra = parseFilter(filterStr, FIELD_MAP);
-      if (Object.keys(extra).length) {
-        if (!finder.$and) finder.$and = [];
-        finder.$and.push(extra);
-      }
-    }
+    const mdFilter = filterStr ? parseFilter(filterStr, FIELD_MAP, warnings) : {};
 
-    const mdCountAgg = await database.projects.aggregate([
-      { $match: finder },
-      { $project: { n: { $size: { $ifNull: ['$mds', []] } } } },
-      { $group: { _id: null, total: { $sum: '$n' } } },
-    ]).toArray();
-    const dataAvailable = mdCountAgg[0]?.total ?? 0;
+    const [{ count, page }] = await database.projects.aggregate(
+      trajectoryPagePipeline({ baseFilter: database.getBaseFilter(), mdFilter, offset, limit }),
+    ).toArray();
+    const dataAvailable = count[0]?.total ?? 0;
 
-    const allProjects = await database.projects
-      .find(finder)
-      .project(LIST_PROJECTION)
-      .sort({ accession: 1 })
-      .toArray();
-
-    const trajectorySlots = [];
-    for (const project of allProjects) {
-      const mdCount = (project.mds || []).length;
-      for (let i = 0; i < mdCount; i++) trajectorySlots.push({ project, mdIndex: i });
-    }
-
-    const pageSlots = trajectorySlots.slice(offset, offset + limit);
+    const pageSlots = page.map(project => ({ project, mdIndex: project.mdIndex }));
 
     // Fetch topologies for the projects on this page in one query
     // Global node has no topology data — skip the query and return nulls for element fields
@@ -220,7 +254,7 @@ router.get('/', async (request, response) => {
 
     response.json(buildResponse({
       data,
-      meta: buildMeta({ query: queryRep, dataReturned, dataAvailable: null, moreDataAvailable }),
+      meta: buildMeta({ query: queryRep, dataReturned, dataAvailable: null, moreDataAvailable, warnings }),
       links: buildLinks({ baseUrl, next: nextUrl }),
     }));
   } catch (err) {
@@ -313,6 +347,19 @@ router.get('/:id/cartesian_site_positions', async (request, response) => {
       nextUrl = url.toString();
     }
 
+    // Partial data header: dense layout for a single frame range, sparse layout otherwise
+    const isDense = frameRanges.length === 1;
+    const header = {
+      'optimade-partial-data': { format: '1.2' },
+      layout: isDense ? 'dense' : 'sparse',
+      property_name: 'cartesian_site_positions',
+      entry: { id: rawId, type: 'trajectories' },
+      has_references: false,
+    };
+    if (isDense) header.returned_ranges = [{ start: frameRanges[0].start, stop: frameRanges[0].end, step: 1 }];
+    const frameIndices = isDense ? null : frameRanges.flatMap(({ start, end }) =>
+      Array.from({ length: end - start + 1 }, (_, i) => start + i));
+
     const atomCount     = range.y.nvalues;
     const rangedStream  = getRangedStream(database.bucket, trajectoryDescriptor._id, range);
     const jsonlinesStream = new BinToJsonlinesStream(atomCount, { header, frameIndices, nextUrl });
@@ -346,19 +393,6 @@ router.get('/:id', async (request, response) => {
   try {
     const database = await getDatabase(request);
     const finder   = { ...database.getBaseFilter(), accession };
-
-    // Partial data header: dense layout for a single frame range, sparse layout otherwise
-    const isDense = frameRanges.length === 1;
-    const header = {
-      'optimade-partial-data': { format: '1.2' },
-      layout: isDense ? 'dense' : 'sparse',
-      property_name: 'cartesian_site_positions',
-      entry: { id: rawId, type: 'trajectories' },
-      has_references: false,
-    };
-    if (isDense) header.returned_ranges = [{ start: frameRanges[0].start, stop: frameRanges[0].end, step: 1 }];
-    const frameIndices = isDense ? null : frameRanges.flatMap(({ start, end }) =>
-      Array.from({ length: end - start + 1 }, (_, i) => start + i));
 
     const project = await database.projects.findOne(finder, { projection: LIST_PROJECTION });
     if (!project) {
@@ -404,3 +438,7 @@ router.get('/:id', async (request, response) => {
 });
 
 module.exports = router;
+
+module.exports.FIELD_MAP = FIELD_MAP;
+module.exports.formatTrajectory = formatTrajectory;
+module.exports.trajectoryPagePipeline = trajectoryPagePipeline;
