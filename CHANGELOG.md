@@ -1,5 +1,30 @@
 # Changelog
 
+## v0.0.25 — 2026-12-10
+
+Changes since v0.0.24 (2026-12-09).
+
+### Breaking changes
+
+- **The OPTIMADE API follows version 1.3 of the specification** (`api_version` is `1.3.0`):
+  - Filters follow the rules for unknown values: a comparison on a property without value never matches, not even negated with `NOT`. `IS KNOWN` and `IS UNKNOWN` are supported.
+  - Filtering on a property which does not exist is a 400 error if it is unprefixed or has the `_mddb_` prefix. Properties of other providers (e.g. `_exmpl_band_gap`) are handled as unknown, with a warning in the response. Filtering on a property which exists but cannot be filtered is a 501 error. Before, all of them were ignored and every entry was returned.
+  - `CONTAINS`, `STARTS WITH` and `ENDS WITH` are case sensitive, and filter keywords (`AND`, `HAS`...) must be uppercase.
+  - The `dimension_slices` argument is answered with a 501 error, as the specification asks for when it is not supported.
+  - Coordinates of trajectories (`/optimade/v1/trajectories/{id}/cartesian_site_positions`) are streamed in the JSON Lines partial data format: a header line, one line per frame and a final line pointing to the next block of frames, instead of plain lines and a `Link` header.
+  - `_mddb_timestep_ps` of trajectories is renamed `_mddb_timestep_fs`, since the value is in femtoseconds. `_mddb_chain_uniprots` of references is a list of `chain`/`uniprot` dictionaries instead of a dictionary by chain. `_mddb_md_program_version` of structures is always a string.
+
+### New features
+
+- **OPTIMADE property definitions**: `/optimade/v1/info/structures`, `/info/references` and `/info/trajectories` describe every property with a full property definition (type, unit, description, examples, filtering support): the official definitions for standard properties and new ones for the `_mddb_` properties. They describe exactly the properties each entry returns.
+- **`/optimade/defs`**: the definitions of the `_mddb_` properties and their units, each one at the path of its `$id`, with or without `.json`. Their `$id` points to the main node (`https://mdposit.mddbr.eu/api/optimade/defs/...`) in every node.
+
+### Fixes
+
+- OPTIMADE trajectory filters ran on the whole project, so `id`, `nframes` or `_mddb_atom_count` gave wrong results (e.g. `id="A0001.2"` never matched). They run on every MD now, and the list no longer loads every project in memory.
+- More `_mddb_` properties can be used in OPTIMADE filters (e.g. `_mddb_water_model`, `_mddb_license`, `_mddb_organisms`).
+- The documentation of `return` in `/projects` explains it is a more efficient but less friendly version of `get`.
+
 ## v0.0.24 — 2026-12-09
 
 Changes since v0.0.23 (2026-11-18).
