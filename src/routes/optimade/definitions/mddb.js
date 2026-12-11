@@ -214,12 +214,6 @@ const STRUCTURES = {
     description: 'Length of the simulation in nanoseconds (ns), as given by the authors of the simulation.',
     examples: [1000],
   }),
-  _mddb_frame_count: property({
-    category: 'structures', name: '_mddb_frame_count', title: 'Number of frames',
-    optimadeType: 'integer', unit: 'dimensionless',
-    description: 'Number of frames of the main trajectory of the project.',
-    examples: [10001],
-  }),
   _mddb_md_program_version: property({
     category: 'structures', name: '_mddb_md_program_version', title: 'Simulation program version',
     optimadeType: 'string',
@@ -253,12 +247,6 @@ const TRAJECTORIES = {
     optimadeType: 'string',
     description: 'Name of this MD run within its MDDB project, as given by the authors of the simulation.',
     examples: ['replica 1'],
-  }),
-  _mddb_atom_count: property({
-    category: 'trajectories', name: '_mddb_atom_count', title: 'Number of atoms',
-    optimadeType: 'integer', unit: 'dimensionless',
-    description: 'Number of atoms in the simulated system.',
-    examples: [31632],
   }),
   _mddb_total_time_ns: property({
     category: 'trajectories', name: '_mddb_total_time_ns', title: 'Total time',
