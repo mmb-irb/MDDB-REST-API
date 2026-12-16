@@ -60,6 +60,7 @@
     "mddb-database": "github:mmb-irb/mddb-database",
     "mongodb": "^6.21.0",
     "ngl": "0.10.4",
+    "sharp": "^0.35.6",
     "swagger-ui-express": "^5.0.1",
     "yamljs": "0.3.0",
     "zod": "^4.6.7"

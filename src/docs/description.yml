@@ -2466,6 +2466,43 @@ paths:
                 type: string
                 format: binary
 
+  /projects/{projectAccessionOrID}/screenshot:
+    get:
+      summary: Get the screenshot of a project MD.
+      description: >
+        Get the screenshot image of a specific $DATABASE project MD.<br>
+        The image is converted on the fly to the requested format if it is
+        stored in a different format.
+      parameters:
+        - $ref: '#/definitions/arguments/projectAccessionOrID'
+        - name: format
+          in: query
+          description: Format of the returned image.
+          schema:
+            type: string
+            enum: [webp, jpeg, png]
+            default: webp
+      tags:
+        - files
+      responses:
+        200:
+          description: the screenshot image
+          content:
+            image/webp:
+              schema:
+                type: string
+                format: binary
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+        404:
+          description: the project has no screenshot
+
   /projects/{projectAccessionOrID}/filenotes:
     get:
       summary: Get file descriptors for every available file associated to the current project MD.
