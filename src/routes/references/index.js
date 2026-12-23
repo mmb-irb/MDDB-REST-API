@@ -152,7 +152,7 @@ const specificReferenceResponse = handler({
         const database = await getDatabase(request);
         // Get the requested reference configuration
         const referenceName = request.params.reference;
-        // Get the requested id
+        // Get the requested id, which may be an accession for collections
         const referenceId = request.params.id;
         // Use the handler to get the specified reference data
         return await database.getReferenceData(referenceName, referenceId);
@@ -304,6 +304,9 @@ const redirectHandler = handler({
         if (referenceData.error) return referenceData;
         // Get the reference configuration
         const referenceConfig = database.REFERENCES[referenceName];
+        // Get the actual id of the reference, since it may be requested by its accession
+        // Note that nodes know nothing about collection accessions
+        const actualId = referenceData[referenceConfig.idField];
         // Find one database where this reference should be present
         // Note that a reference may be duplicated in different nodes
         // However all of them should do the job, although they may be not identical
@@ -311,7 +314,7 @@ const redirectHandler = handler({
         // To do so, find the most recently updated project including this reference
         // Then redirect to its node
         const projectsCursor = await database.projects
-            .find({ [referenceConfig.projectIdsField]: referenceId })
+            .find({ [referenceConfig.projectIdsField]: actualId })
             .sort({ updateDate: -1 })
             .project({ node: true });
         // Get the first result
@@ -325,7 +328,9 @@ const redirectHandler = handler({
         const node = await database.getNode(nodeAlias);
         if (node.error) return node;
         // Get url path removing the first slash
-        const urlPath = request.originalUrl.substring(1);
+        // Replace the requested id by the actual one
+        const urlPath = request.originalUrl.substring(1).replace(
+            `/${referenceName}/${encodeURIComponent(referenceId)}/`, `/${referenceName}/${encodeURIComponent(actualId)}/`);
         // Build the new forwarded URL using the corresponding node API url
         const forwardedRef = node.apiUrl + urlPath;
         // The response code must change depending on the request method

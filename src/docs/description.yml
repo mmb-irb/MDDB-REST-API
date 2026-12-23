@@ -4910,7 +4910,8 @@ definitions:
       name: CollectionID
       in: path
       description: >
-        Collection identifier (e.g. cv19, model, abc)
+        Collection identifier (e.g. cv19, model, abc) or collection accession (e.g. MDC-A0001).
+        Accessions are issued when collections are posited, so they are available in the global API only.
       required: true
       schema:
         type: string

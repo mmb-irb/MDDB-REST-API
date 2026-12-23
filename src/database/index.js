@@ -7,7 +7,7 @@ const { getConfig, isObjectId } = require('../utils/auxiliar-functions');
 // Get reference id query formatters
 const {
     pdbIdQueryFormatter,
-    referenceIdQueryFormatter,
+    getReferenceQuery,
 } = require('../utils/reference-id-query-formatters');
 // Get the ping function
 const ping = require('../utils/ping');
@@ -207,11 +207,8 @@ class Database4Api extends Database {
         };
         // Set the target mongo collection
         const collection = this[reference.collectionName];
-        // Set the query value to search for the target reference id
-        const targetedQuery = referenceIdQueryFormatter(reference, referenceId);
-        if (targetedQuery.error) return targetedQuery;
-        // Set the target query
-        const query = { [reference.idField]: targetedQuery };
+        // Set the query to search for the target reference, either by its id or by its accession
+        const query = getReferenceQuery(referenceName, reference, referenceId);
         // If something is wrong with the id format then return the error
         if (query.error) return query;
         // Set a projection to get rid of the internal id

@@ -1,5 +1,7 @@
 // Standard HTTP response status codes
 const { BAD_REQUEST } = require('../status-codes');
+// Import the format of collection accessions
+const { COLLECTION_ACCESSION_PATTERN } = require('mddb-database/utils/constants');
 
 // Set regular expressions for PDB's new accession formats
 const PDB12 = new RegExp("^(pdb|PDB)_([0-9A-Za-z]{8})$");
@@ -39,8 +41,20 @@ const referenceIdQueryFormatter = (reference, referenceId) => {
     return referenceId;
 }
 
+// Get the query to find a specific reference
+// Collections may be requested by their accession (e.g. 'MDC-A0001') as well
+const getReferenceQuery = (referenceName, reference, referenceId) => {
+    if (referenceName === 'collections' && COLLECTION_ACCESSION_PATTERN.test(referenceId))
+        return { accession: referenceId.toUpperCase() };
+    const targetedQuery = referenceIdQueryFormatter(reference, referenceId);
+    // If something is wrong with the id format then return the error
+    if (targetedQuery.error) return targetedQuery;
+    return { [reference.idField]: targetedQuery };
+}
+
 // Export query formatters
 module.exports = {
     pdbIdQueryFormatter,
     referenceIdQueryFormatter,
+    getReferenceQuery,
 }
