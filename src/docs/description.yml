@@ -1862,8 +1862,9 @@ paths:
     get:
       summary: Get all available collection references.
       description: >
-        Get a list of dataset collections available in the database,
-        including metadata such as name, type, description, image, citation and summary.
+        Get a list of collections (datasets, papers and families) available in the database,
+        including metadata such as name, type, doi, description, image, citation and summary.
+        Use the filter argument to get only one type (e.g. "references.collections.type=eq='paper'").
       tags:
         - references
       parameters:
@@ -1904,8 +1905,9 @@ paths:
     post:
       summary: Get all available collection references (long lists of ids allowed).
       description: >
-        Get a list of dataset collections available in the database,
-        including metadata such as name, type, description, image, citation and summary.
+        Get a list of collections (datasets, papers and families) available in the database,
+        including metadata such as name, type, doi, description, image, citation and summary.
+        Use the filter argument to get only one type (e.g. "references.collections.type=eq='paper'").
         The list of ids may be sent in the request body, which allows long lists.
         Other arguments are the same as in the GET method and may be passed in either the query or the request body.
       tags:
@@ -3664,9 +3666,16 @@ components:
           type: string
           example: BioExcel COVID-19
         type:
-          description: Collection type
+          description: >
+            Collection type: 'dataset' for sets of simulations, 'paper' for the simulations of a publication
+            or 'family' for small groups of related simulations
           type: string
+          enum: [dataset, paper, family]
           example: dataset
+        doi:
+          description: DOI of the publication, with no URL or prefix (only in collections of type 'paper')
+          type: string
+          example: 10.1039/d5nr04720j
         description:
           description: Full description of the collection
           type: string
