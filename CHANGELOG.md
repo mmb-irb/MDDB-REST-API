@@ -1,5 +1,24 @@
 # Changelog
 
+## v0.0.26 — 2026-12-23
+
+Changes since v0.0.25 (2026-12-10).
+
+### Breaking changes
+
+- **OPTIMADE properties which duplicated standard ones are removed**: `_mddb_atom_count` of trajectories (use `nsites`, which can be used in filters now) and `_mddb_frame_count` of structures (use `nframes` of the trajectories of the project).
+
+### New features
+
+- **`/projects/{id}/screenshot`**: the screenshot of a project MD as WebP (default), JPEG or PNG, converted on the fly if it is stored in a different format.
+- **Collections by accession**: `/references/collections/{id}` accepts collection accessions (e.g. `MDC-A0001`) as well as ids, no matter the case. Accessions are issued when collections are posited, so they are available in the global API only.
+- **New filter fields**: `accession` for projects and `collectionAccession` for both projects and collections (global API only).
+- New collection types are documented: `paper`, which may have a `doi`, and `family`, besides `dataset`.
+
+### Fixes
+
+- The one-letter code of the THRC residue was R instead of T. The residue library comes from mddb-database now, shared with the client.
+
 ## v0.0.25 — 2026-12-10
 
 Changes since v0.0.24 (2026-12-09).
